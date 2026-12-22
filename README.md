@@ -33,3 +33,20 @@ Fitur yang tersedia:
 - Mengosongkan seluruh isi Sampah.
 - Menyimpan data Sampah menggunakan SharedPreferences.
 
+## Cara Menjalankan Aplikasi
+
+Pastikan Flutter SDK sudah terpasang di komputer.
+
+1. Clone repository:
+   git clone https://github.com/anandaraehanpermana-tech/my_todolist.git
+
+2. Masuk ke folder proyek:
+   cd my_todolist
+
+3. Instal dependensi:
+   flutter pub get
+
+4. Jalankan aplikasi:
+   flutter run
+
+Pastikan perangkat Android atau emulator sudah terhubung sebelum menjalankan aplikasi.
