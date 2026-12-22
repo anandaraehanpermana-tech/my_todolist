@@ -140,6 +140,7 @@ class Tugas {
   int subtugas;
   String prioritas;
   String catatan;
+  DateTime? waktuDihapus;
 
   Tugas({
     required this.judul,
@@ -150,6 +151,7 @@ class Tugas {
     this.subtugas = 0,
     this.prioritas = 'Sedang',
     this.catatan = '',
+    this.waktuDihapus,
   });
 
   factory Tugas.dariMap(Map<String, dynamic> map) {
@@ -162,6 +164,9 @@ class Tugas {
       subtugas: (map['subtugas'] as num?)?.toInt() ?? 0,
       prioritas: map['prioritas'] as String? ?? 'Sedang',
       catatan: map['catatan'] as String? ?? '',
+      waktuDihapus: DateTime.tryParse(
+        map['waktuDihapus'] as String? ?? '',
+      ),
     );
   }
 
@@ -175,6 +180,7 @@ class Tugas {
       'subtugas': subtugas,
       'prioritas': prioritas,
       'catatan': catatan,
+      'waktuDihapus': waktuDihapus?.toIso8601String(),
     };
   }
 }
@@ -814,6 +820,7 @@ class _DashboardPageState extends State<DashboardPage> {
   final TextEditingController _pencarian = TextEditingController();
 
   final List<Tugas> _tugas = [];
+  final List<Tugas> _sampah = [];
 
   final List<String> _kategoriDasar = [
     'Tugas',
@@ -835,6 +842,7 @@ class _DashboardPageState extends State<DashboardPage> {
   DateTime _tanggalKalender = tanggalSaja(DateTime.now());
 
   String get _kunciTugas => 'tugas_${widget.akun.username}';
+  String get _kunciSampah => 'sampah_${widget.akun.username}';
 
   String get _nama {
     final nama = (widget.akun.nama ?? widget.akun.username).trim();
@@ -877,8 +885,10 @@ class _DashboardPageState extends State<DashboardPage> {
       final prefs = await SharedPreferences.getInstance();
 
       final data = prefs.getStringList(_kunciTugas) ?? [];
+      final dataSampah = prefs.getStringList(_kunciSampah) ?? [];
 
       final hasil = <Tugas>[];
+      final hasilSampah = <Tugas>[];
 
       for (final item in data) {
         try {
@@ -889,13 +899,26 @@ class _DashboardPageState extends State<DashboardPage> {
         }
       }
 
+      for (final item in dataSampah) {
+        try {
+          final map = jsonDecode(item) as Map<String, dynamic>;
+          final tugas = Tugas.dariMap(map);
+          tugas.waktuDihapus ??= DateTime.now();
+          hasilSampah.add(tugas);
+        } catch (e) {
+          debugPrint('Data sampah tidak valid: $e');
+        }
+      }
+
       if (!mounted) return;
 
       setState(() {
         _tugas
           ..clear()
           ..addAll(hasil);
-
+        _sampah
+          ..clear()
+          ..addAll(hasilSampah);
         _sedangMuat = false;
       });
     } catch (e) {
@@ -924,6 +947,20 @@ class _DashboardPageState extends State<DashboardPage> {
       await prefs.setStringList(_kunciTugas, data);
     } catch (e) {
       debugPrint('Gagal menyimpan tugas: $e');
+    }
+  }
+
+  Future<void> _simpanSampah() async {
+    if (_sedangMuat) return;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = _sampah.map((tugas) {
+        return jsonEncode(tugas.keMap());
+      }).toList();
+      await prefs.setStringList(_kunciSampah, data);
+    } catch (e) {
+      debugPrint('Gagal menyimpan sampah: $e');
     }
   }
 
@@ -971,6 +1008,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _keluar() async {
     await _simpanTugas();
+    await _simpanSampah();
 
     if (!mounted) return;
 
@@ -1483,9 +1521,15 @@ class _DashboardPageState extends State<DashboardPage> {
     final yakin = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus tugas?'),
+        icon: const Icon(
+          Icons.delete_outline_rounded,
+          color: kRed,
+          size: 34,
+        ),
+        title: const Text('Pindahkan ke Sampah?'),
         content: Text(
-          'Tugas "${tugas.judul}" akan dihapus dari daftar.',
+          'Tugas "${tugas.judul}" akan dipindahkan ke Sampah. '
+          'Kamu masih bisa memulihkannya nanti.',
         ),
         actions: [
           TextButton(
@@ -1497,7 +1541,7 @@ class _DashboardPageState extends State<DashboardPage> {
               backgroundColor: kRed,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
+            child: const Text('Pindahkan'),
           ),
         ],
       ),
@@ -1507,18 +1551,123 @@ class _DashboardPageState extends State<DashboardPage> {
 
     setState(() {
       _tugas.remove(tugas);
+      tugas.waktuDihapus = DateTime.now();
+      _sampah.add(tugas);
     });
 
+    // Simpan tujuan terlebih dahulu agar data tidak hilang bila proses terhenti.
+    await _simpanSampah();
     await _simpanTugas();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Tugas dipindahkan ke Sampah.')),
+    );
+  }
+
+  Future<void> _pulihkanTugas(Tugas tugas) async {
+    setState(() {
+      _sampah.remove(tugas);
+      tugas.waktuDihapus = null;
+      _tugas.insert(0, tugas);
+    });
+
+    // Simpan di daftar aktif sebelum menghapus salinan dari Sampah.
+    await _simpanTugas();
+    await _simpanSampah();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"${tugas.judul}" berhasil dipulihkan.')),
+    );
+  }
+
+  Future<void> _hapusPermanen(Tugas tugas) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(
+          Icons.delete_forever_rounded,
+          color: kRed,
+          size: 36,
+        ),
+        title: const Text('Hapus permanen?'),
+        content: Text(
+          '"${tugas.judul}" akan dihapus selamanya dan tidak bisa dipulihkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus permanen'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || yakin != true) return;
+
+    setState(() => _sampah.remove(tugas));
+    await _simpanSampah();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Tugas dihapus secara permanen.')),
+    );
+  }
+
+  Future<void> _kosongkanSampah() async {
+    final jumlah = _sampah.length;
+    if (jumlah == 0) return;
+
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(
+          Icons.delete_sweep_rounded,
+          color: kRed,
+          size: 36,
+        ),
+        title: const Text('Kosongkan Sampah?'),
+        content: Text(
+          'Sebanyak $jumlah tugas akan dihapus permanen. '
+          'Tindakan ini tidak bisa dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Kosongkan'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || yakin != true) return;
+
+    setState(_sampah.clear);
+    await _simpanSampah();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$jumlah tugas dihapus permanen.')),
+    );
   }
 
   // ==========================================================
-  // FITUR BARU: HAPUS SEMUA TUGAS SELESAI
+  // FITUR: PINDAHKAN SEMUA TUGAS SELESAI KE SAMPAH
   // ==========================================================
 
   Future<void> _hapusSemuaSelesai() async {
     final jumlah = _jumlahSelesai;
-
     if (jumlah == 0) return;
 
     final yakin = await showDialog<bool>(
@@ -1530,13 +1679,12 @@ class _DashboardPageState extends State<DashboardPage> {
           size: 36,
         ),
         title: const Text(
-          'Hapus semua tugas selesai?',
+          'Pindahkan tugas selesai ke Sampah?',
           textAlign: TextAlign.center,
         ),
         content: Text(
-          'Sebanyak $jumlah tugas yang sudah selesai akan '
-          'dihapus permanen dari daftar.\n\n'
-          'Tugas yang belum selesai akan tetap aman.',
+          'Sebanyak $jumlah tugas selesai akan dipindahkan ke Sampah. '
+          'Kamu masih bisa memulihkannya nanti.',
           textAlign: TextAlign.center,
         ),
         actionsAlignment: MainAxisAlignment.center,
@@ -1552,7 +1700,7 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
             onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(Icons.delete_outline),
-            label: const Text('Ya, hapus semua'),
+            label: const Text('Ya, pindahkan'),
           ),
         ],
       ),
@@ -1560,24 +1708,25 @@ class _DashboardPageState extends State<DashboardPage> {
 
     if (!mounted || yakin != true) return;
 
+    final daftarSelesai = _tugas.where((tugas) => tugas.selesai).toList();
+    final waktuHapus = DateTime.now();
+
     setState(() {
       _tugas.removeWhere((tugas) => tugas.selesai);
+      for (final tugas in daftarSelesai) {
+        tugas.waktuDihapus = waktuHapus;
+      }
+      _sampah.addAll(daftarSelesai);
     });
 
+    // Simpan salinan di Sampah terlebih dahulu agar data tetap aman.
+    await _simpanSampah();
     await _simpanTugas();
 
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          '$jumlah tugas selesai berhasil dihapus.',
-        ),
-        action: SnackBarAction(
-          label: 'Tutup',
-          textColor: Colors.white,
-          onPressed: () {},
-        ),
+        content: Text('$jumlah tugas selesai dipindahkan ke Sampah.'),
       ),
     );
   }
@@ -1777,7 +1926,26 @@ class _DashboardPageState extends State<DashboardPage> {
                     label: 'Catatan',
                     index: 3,
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 18),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    child: Text(
+                      'PENGELOLAAN',
+                      style: TextStyle(
+                        color: kMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                  _menuItem(
+                    ikon: Icons.delete_outline_rounded,
+                    label: 'Sampah',
+                    index: 4,
+                    badge: '${_sampah.length}',
+                  ),
+                  const SizedBox(height: 10),
                   const Padding(
                     padding: EdgeInsets.fromLTRB(12, 0, 12, 10),
                     child: Text(
@@ -2771,7 +2939,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     color: kRed,
                   ),
                   label: const Text(
-                    'Bersihkan',
+                    'Ke Sampah',
                     style: TextStyle(
                       color: kRed,
                       fontWeight: FontWeight.w800,
@@ -2808,6 +2976,229 @@ class _DashboardPageState extends State<DashboardPage> {
           )
         else
           ...daftar.map(_kartuTugas),
+      ],
+    );
+  }
+
+  // ==========================================================
+  // KARTU SAMPAH
+  // ==========================================================
+
+  Widget _kartuSampah(Tugas tugas) {
+    final waktuDihapus = tugas.waktuDihapus ?? DateTime.now();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kBorder),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x050D2C5A),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0F1),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: kRed,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tugas.judul,
+                      style: const TextStyle(
+                        color: kText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Dihapus ${formatTanggal(waktuDihapus)}',
+                      style: const TextStyle(
+                        color: kMuted,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (tugas.catatan.trim().isNotEmpty) ...[
+            const SizedBox(height: 11),
+            Text(
+              tugas.catatan,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: kMuted,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+          ],
+          const SizedBox(height: 11),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _labelPill(
+                tugas.daftar,
+                kPrimary,
+                icon: Icons.folder_rounded,
+              ),
+              _labelPill(
+                formatTanggal(_tanggalTugas(tugas)),
+                kMuted,
+                icon: Icons.calendar_today_rounded,
+              ),
+              _labelPill(
+                tugas.selesai ? 'Selesai' : 'Aktif',
+                tugas.selesai ? kGreen : kOrange,
+                icon: tugas.selesai
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _pulihkanTugas(tugas),
+                  icon: const Icon(Icons.restore_rounded, size: 18),
+                  label: const Text('Pulihkan'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: kGreen,
+                    side: const BorderSide(color: Color(0xFFBDE8D7)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _hapusPermanen(tugas),
+                  icon: const Icon(Icons.delete_forever_rounded, size: 18),
+                  label: const Text('Hapus permanen'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: kRed,
+                    side: const BorderSide(color: Color(0xFFFFC9CD)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================
+  // HALAMAN SAMPAH
+  // ==========================================================
+
+  Widget _halamanSampah() {
+    final daftar = _sampah.reversed.toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
+      children: [
+        _judulHalaman(
+          'Sampah',
+          'Tugas yang dihapus disimpan di sini agar bisa dipulihkan.',
+        ),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: kPrimarySoft,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: const Color(0xFFD8E6FF)),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline_rounded, color: kPrimary, size: 20),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Pulihkan tugas untuk mengembalikannya ke daftar utama. '
+                  'Hapus permanen hanya jika kamu yakin tidak membutuhkannya lagi.',
+                  style: TextStyle(
+                    color: kText,
+                    fontSize: 12,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(
+              child: _sectionTitle(
+                'Isi Sampah',
+                action: '${_sampah.length} item',
+              ),
+            ),
+            if (_sampah.isNotEmpty)
+              TextButton.icon(
+                onPressed: _kosongkanSampah,
+                icon: const Icon(
+                  Icons.delete_sweep_rounded,
+                  color: kRed,
+                  size: 18,
+                ),
+                label: const Text(
+                  'Kosongkan',
+                  style: TextStyle(
+                    color: kRed,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (daftar.isEmpty)
+          _emptyState(
+            icon: Icons.delete_outline_rounded,
+            title: 'Sampah masih kosong',
+            subtitle: 'Tugas yang kamu hapus akan muncul di halaman ini.',
+          )
+        else
+          ...daftar.map(_kartuSampah),
       ],
     );
   }
@@ -2983,6 +3374,9 @@ class _DashboardPageState extends State<DashboardPage> {
       case 3:
         return _halamanCatatan();
 
+      case 4:
+        return _halamanSampah();
+
       default:
         return _halamanRingkasan();
     }
@@ -3014,13 +3408,15 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ],
             ),
-            floatingActionButton: FloatingActionButton.extended(
-              onPressed: () => _bukaFormTugas(),
-              backgroundColor: kPrimary,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Tugas baru'),
-            ),
+            floatingActionButton: _halaman == 4
+                ? null
+                : FloatingActionButton.extended(
+                    onPressed: () => _bukaFormTugas(),
+                    backgroundColor: kPrimary,
+                    foregroundColor: Colors.white,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Tugas baru'),
+                  ),
           );
         }
 
@@ -3089,18 +3485,25 @@ class _DashboardPageState extends State<DashboardPage> {
                 selectedIcon: Icon(Icons.sticky_note_2_rounded),
                 label: 'Catatan',
               ),
+              NavigationDestination(
+                icon: Icon(Icons.delete_outline_rounded),
+                selectedIcon: Icon(Icons.delete_rounded),
+                label: 'Sampah',
+              ),
             ],
           ),
-          floatingActionButton: FloatingActionButton(
-            onPressed: () => _bukaFormTugas(),
-            backgroundColor: kPrimary,
-            foregroundColor: Colors.white,
-            elevation: 3,
-            child: const Icon(
-              Icons.add_rounded,
-              size: 28,
-            ),
-          ),
+          floatingActionButton: _halaman == 4
+              ? null
+              : FloatingActionButton(
+                  onPressed: () => _bukaFormTugas(),
+                  backgroundColor: kPrimary,
+                  foregroundColor: Colors.white,
+                  elevation: 3,
+                  child: const Icon(
+                    Icons.add_rounded,
+                    size: 28,
+                  ),
+                ),
         );
       },
     );
