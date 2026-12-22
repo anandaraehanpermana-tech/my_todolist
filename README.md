@@ -22,3 +22,14 @@ mengelola aktivitas sehari-hari.
 ## Pengembang
 Ananda Raehan Permana
 701240116
+## Fitur Recycle Bin
+
+Aplikasi ToDoList menyediakan fitur Recycle Bin untuk mengelola tugas yang dihapus.
+
+Fitur yang tersedia:
+- Memindahkan tugas yang dihapus ke Sampah.
+- Memulihkan tugas yang sudah dihapus.
+- Menghapus tugas secara permanen.
+- Mengosongkan seluruh isi Sampah.
+- Menyimpan data Sampah menggunakan SharedPreferences.
+
