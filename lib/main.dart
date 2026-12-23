@@ -838,6 +838,7 @@ class _DashboardPageState extends State<DashboardPage> {
   String _cari = '';
   String _filterStatus = 'Semua';
   String _filterPrioritas = 'Semua';
+  String _urutanTugas = 'Tanggal terdekat';
 
   DateTime _tanggalKalender = tanggalSaja(DateTime.now());
 
@@ -1128,24 +1129,43 @@ class _DashboardPageState extends State<DashboardPage> {
     }).toList();
 
     hasil.sort((a, b) {
+      // Tugas aktif tetap ditampilkan sebelum tugas yang selesai.
       if (a.selesai != b.selesai) {
         return a.selesai ? 1 : -1;
       }
 
-      final byDate = _tanggalTugas(a).compareTo(
-        _tanggalTugas(b),
-      );
-
-      if (byDate != 0) return byDate;
-
-      const order = {
+      const urutanPrioritas = {
         'Tinggi': 0,
         'Sedang': 1,
         'Rendah': 2,
       };
 
-      return (order[a.prioritas] ?? 1)
-          .compareTo(order[b.prioritas] ?? 1);
+      switch (_urutanTugas) {
+        case 'Prioritas tertinggi':
+          final byPriority = (urutanPrioritas[a.prioritas] ?? 1)
+              .compareTo(urutanPrioritas[b.prioritas] ?? 1);
+          if (byPriority != 0) return byPriority;
+
+          return _tanggalTugas(a).compareTo(_tanggalTugas(b));
+
+        case 'Nama A-Z':
+          final byName = a.judul.toLowerCase().compareTo(
+            b.judul.toLowerCase(),
+          );
+          if (byName != 0) return byName;
+
+          return _tanggalTugas(a).compareTo(_tanggalTugas(b));
+
+        case 'Tanggal terdekat':
+        default:
+          final byDate = _tanggalTugas(a).compareTo(
+            _tanggalTugas(b),
+          );
+          if (byDate != 0) return byDate;
+
+          return (urutanPrioritas[a.prioritas] ?? 1)
+              .compareTo(urutanPrioritas[b.prioritas] ?? 1);
+      }
     });
 
     return hasil;
@@ -2865,6 +2885,32 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
+          initialValue: _urutanTugas,
+          decoration: dekorInput(
+            'Urutkan berdasarkan',
+            Icons.sort_rounded,
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: 'Tanggal terdekat',
+              child: Text('Tanggal terdekat'),
+            ),
+            DropdownMenuItem(
+              value: 'Prioritas tertinggi',
+              child: Text('Prioritas tertinggi'),
+            ),
+            DropdownMenuItem(
+              value: 'Nama A-Z',
+              child: Text('Nama A-Z'),
+            ),
+          ],
+          onChanged: (value) {
+            if (value == null) return;
+            setState(() => _urutanTugas = value);
+          },
+        ),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
           initialValue: _kategoriAktif ?? 'Semua kategori',
           decoration: dekorInput(
             'Kategori',
@@ -2969,6 +3015,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 _cari = '';
                 _filterStatus = 'Semua';
                 _filterPrioritas = 'Semua';
+                _urutanTugas = 'Tanggal terdekat';
                 _kategoriAktif = null;
               });
             },
