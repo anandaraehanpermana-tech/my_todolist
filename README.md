@@ -50,3 +50,14 @@ Pastikan Flutter SDK sudah terpasang di komputer.
    flutter run
 
 Pastikan perangkat Android atau emulator sudah terhubung sebelum menjalankan aplikasi.
+## Hasil Pengujian
+
+Fitur Recycle Bin telah diuji secara manual pada perangkat Android dan browser Chrome.
+
+Pengujian meliputi:
+- Memindahkan tugas ke Sampah.
+- Memulihkan tugas yang dihapus.
+- Menghapus tugas secara permanen.
+- Mengosongkan seluruh isi Sampah.
+
+Pemeriksaan kode menggunakan flutter analyze menghasilkan No issues found!
