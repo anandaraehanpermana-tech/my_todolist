@@ -61,3 +61,21 @@ Pengujian meliputi:
 - Mengosongkan seluruh isi Sampah.
 
 Pemeriksaan kode menggunakan flutter analyze menghasilkan No issues found!
+## Panduan Penggunaan
+
+Berikut langkah-langkah menggunakan aplikasi ToDoList:
+
+1. Registrasi akun menggunakan username dan password.
+2. Login menggunakan akun yang telah dibuat.
+3. Tambahkan tugas melalui tombol tambah tugas.
+4. Isi judul, kategori, prioritas, tanggal target, dan catatan.
+5. Edit tugas apabila terdapat perubahan informasi.
+6. Tandai tugas sebagai selesai setelah dikerjakan.
+7. Hapus tugas untuk memindahkannya ke Recycle Bin.
+8. Pulihkan tugas atau hapus secara permanen melalui menu Sampah.
+
+### Penyimpanan Data
+
+Aplikasi menggunakan SharedPreferences untuk menyimpan data secara lokal.
+Data akun dan tugas tersimpan pada perangkat atau lingkungan aplikasi yang digunakan.
+Data belum tersinkronisasi secara otomatis antarperangkat.
