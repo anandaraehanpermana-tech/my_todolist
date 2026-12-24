@@ -1,7 +1,9 @@
 
 import 'dart:async';
+import 'dart:ui' show FontFeature;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class FocusModePage extends StatefulWidget {
   const FocusModePage({
@@ -27,6 +29,11 @@ class _FocusModePageState extends State<FocusModePage> {
 
   static const int _sessionsBeforeLongBreak = 4;
 
+  static const String _focusKey = 'focus_mode_focus_minutes';
+  static const String _shortBreakKey = 'focus_mode_short_break_minutes';
+  static const String _longBreakKey = 'focus_mode_long_break_minutes';
+  static const String _sessionsKey = 'focus_mode_completed_sessions';
+
   Timer? _timer;
   DateTime? _endTime;
 
@@ -40,6 +47,7 @@ class _FocusModePageState extends State<FocusModePage> {
   int _completedFocusSessions = 0;
 
   bool _isRunning = false;
+  bool _isLoadingSettings = true;
 
   int get _currentDurationSeconds => _minutesForMode(_mode) * 60;
 
@@ -83,7 +91,45 @@ class _FocusModePageState extends State<FocusModePage> {
   @override
   void initState() {
     super.initState();
-    _remainingSeconds = _currentDurationSeconds;
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      final focus = prefs.getInt(_focusKey) ?? 25;
+      final shortBreak = prefs.getInt(_shortBreakKey) ?? 5;
+      final longBreak = prefs.getInt(_longBreakKey) ?? 15;
+      final sessions = prefs.getInt(_sessionsKey) ?? 0;
+
+      if (!mounted) return;
+
+      setState(() {
+        _focusMinutes = focus.clamp(1, 180);
+        _shortBreakMinutes = shortBreak.clamp(1, 180);
+        _longBreakMinutes = longBreak.clamp(1, 180);
+        _completedFocusSessions = sessions < 0 ? 0 : sessions;
+        _remainingSeconds = _focusMinutes * 60;
+        _isLoadingSettings = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _remainingSeconds = _focusMinutes * 60;
+        _isLoadingSettings = false;
+      });
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setInt(_focusKey, _focusMinutes);
+    await prefs.setInt(_shortBreakKey, _shortBreakMinutes);
+    await prefs.setInt(_longBreakKey, _longBreakMinutes);
+    await prefs.setInt(_sessionsKey, _completedFocusSessions);
   }
 
   @override
@@ -93,7 +139,7 @@ class _FocusModePageState extends State<FocusModePage> {
   }
 
   void _startTimer() {
-    if (_isRunning || _remainingSeconds <= 0) return;
+    if (_isLoadingSettings || _isRunning || _remainingSeconds <= 0) return;
 
     _endTime = DateTime.now().add(
       Duration(seconds: _remainingSeconds),
@@ -153,6 +199,8 @@ class _FocusModePageState extends State<FocusModePage> {
   }
 
   void _resetTimer() {
+    if (_isLoadingSettings) return;
+
     _timer?.cancel();
     _timer = null;
     _endTime = null;
@@ -164,7 +212,7 @@ class _FocusModePageState extends State<FocusModePage> {
   }
 
   void _selectMode(_PomodoroMode mode) {
-    if (_isRunning) return;
+    if (_isRunning || _isLoadingSettings) return;
 
     setState(() {
       _mode = mode;
@@ -172,30 +220,8 @@ class _FocusModePageState extends State<FocusModePage> {
     });
   }
 
-  void _changeDuration(_PomodoroMode mode, int minutes) {
-    if (_isRunning) return;
-
-    setState(() {
-      switch (mode) {
-        case _PomodoroMode.focus:
-          _focusMinutes = minutes;
-          break;
-        case _PomodoroMode.shortBreak:
-          _shortBreakMinutes = minutes;
-          break;
-        case _PomodoroMode.longBreak:
-          _longBreakMinutes = minutes;
-          break;
-      }
-
-      if (_mode == mode) {
-        _remainingSeconds = _currentDurationSeconds;
-      }
-    });
-  }
-
   Future<void> _showDurationSettings() async {
-    if (_isRunning) return;
+    if (_isRunning || _isLoadingSettings) return;
 
     int focus = _focusMinutes;
     int shortBreak = _shortBreakMinutes;
@@ -356,6 +382,17 @@ class _FocusModePageState extends State<FocusModePage> {
         _longBreakMinutes = longBreak;
         _remainingSeconds = _currentDurationSeconds;
       });
+
+      await _saveSettings();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pengaturan Pomodoro berhasil disimpan.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -387,6 +424,8 @@ class _FocusModePageState extends State<FocusModePage> {
         Duration(minutes: _focusMinutes),
       );
     }
+
+    _saveSettings();
 
     if (!mounted) return;
 
@@ -420,7 +459,9 @@ class _FocusModePageState extends State<FocusModePage> {
     return ChoiceChip(
       label: Text(label),
       selected: selected,
-      onSelected: _isRunning ? null : (_) => _selectMode(mode),
+      onSelected: (_isRunning || _isLoadingSettings)
+          ? null
+          : (_) => _selectMode(mode),
       selectedColor: _primary.withValues(alpha: 0.12),
       backgroundColor: Colors.white,
       labelStyle: TextStyle(
@@ -558,7 +599,9 @@ class _FocusModePageState extends State<FocusModePage> {
         actions: [
           IconButton(
             tooltip: 'Atur durasi',
-            onPressed: _isRunning ? null : _showDurationSettings,
+            onPressed: (_isRunning || _isLoadingSettings)
+                ? null
+                : _showDurationSettings,
             icon: const Icon(Icons.settings_rounded),
           ),
           const SizedBox(width: 8),
@@ -612,7 +655,9 @@ class _FocusModePageState extends State<FocusModePage> {
                         _buildTimer(),
                         const SizedBox(height: 20),
                         Text(
-                          _modeDescription,
+                          _isLoadingSettings
+                              ? 'Memuat pengaturan...'
+                              : _modeDescription,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Color(0xFF64748B),
@@ -625,7 +670,7 @@ class _FocusModePageState extends State<FocusModePage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             OutlinedButton.icon(
-                              onPressed: _resetTimer,
+                              onPressed: _isLoadingSettings ? null : _resetTimer,
                               icon: const Icon(Icons.refresh_rounded),
                               label: const Text('Reset'),
                               style: OutlinedButton.styleFrom(
@@ -644,7 +689,9 @@ class _FocusModePageState extends State<FocusModePage> {
                             ),
                             const SizedBox(width: 12),
                             ElevatedButton.icon(
-                              onPressed: _isRunning ? _pauseTimer : _startTimer,
+                              onPressed: _isLoadingSettings
+                                  ? null
+                                  : (_isRunning ? _pauseTimer : _startTimer),
                               icon: Icon(
                                 _isRunning
                                     ? Icons.pause_rounded

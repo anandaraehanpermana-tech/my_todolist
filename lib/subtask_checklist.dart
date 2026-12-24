@@ -1,7 +1,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // ============================================================
 // MODEL SUBTASK
@@ -106,7 +106,9 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
       final data = snapshot.data();
       final items = data?['items'];
 
-      if (items is! List) return <SubtaskItem>[];
+      if (items is! List) {
+        return <SubtaskItem>[];
+      }
 
       return items
           .whereType<Map>()
@@ -143,6 +145,7 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
 
       _controller.clear();
     } catch (e) {
+      debugPrint('Gagal menambahkan subtugas: $e');
       _showMessage('Gagal menambahkan subtugas.');
     } finally {
       if (mounted) {
@@ -161,7 +164,8 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
   ) async {
     try {
       await _firestore.runTransaction((transaction) async {
-        final snapshot = await transaction.get(_subtaskRef);
+        final ref = _subtaskRef;
+        final snapshot = await transaction.get(ref);
 
         final data = snapshot.data() ?? {};
         final rawItems = data['items'];
@@ -184,7 +188,7 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
         items[index]['isDone'] = isDone;
 
         transaction.set(
-          _subtaskRef,
+          ref,
           {
             'items': items,
             'updatedAt': FieldValue.serverTimestamp(),
@@ -193,6 +197,7 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
         );
       });
     } catch (e) {
+      debugPrint('Gagal memperbarui subtugas: $e');
       _showMessage('Gagal memperbarui subtugas.');
     }
   }
@@ -204,7 +209,8 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
   Future<void> _deleteSubtask(String subtaskId) async {
     try {
       await _firestore.runTransaction((transaction) async {
-        final snapshot = await transaction.get(_subtaskRef);
+        final ref = _subtaskRef;
+        final snapshot = await transaction.get(ref);
 
         final data = snapshot.data() ?? {};
         final rawItems = data['items'];
@@ -222,7 +228,7 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
             : <Map<String, dynamic>>[];
 
         transaction.set(
-          _subtaskRef,
+          ref,
           {
             'items': items,
             'updatedAt': FieldValue.serverTimestamp(),
@@ -231,6 +237,7 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
         );
       });
     } catch (e) {
+      debugPrint('Gagal menghapus subtugas: $e');
       _showMessage('Gagal menghapus subtugas.');
     }
   }
@@ -242,7 +249,9 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
   void _showMessage(String message) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.maybeOf(context);
+
+    messenger?.showSnackBar(
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
@@ -266,223 +275,233 @@ class _SubtaskChecklistState extends State<SubtaskChecklist> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<SubtaskItem>>(
-      stream: _watchSubtasks(),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Text(
-            'Gagal memuat checklist.',
-            style: TextStyle(color: Colors.white70),
-          );
-        }
+    // Material ditambahkan agar Checkbox, TextField,
+    // FilledButton, dan komponen Material lainnya
+    // memiliki Material ancestor.
+    return Material(
+      color: Colors.transparent,
+      child: StreamBuilder<List<SubtaskItem>>(
+        stream: _watchSubtasks(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            debugPrint(
+              'Gagal memuat checklist: ${snapshot.error}',
+            );
 
-        if (snapshot.connectionState ==
-                ConnectionState.waiting &&
-            !snapshot.hasData) {
-          return const Center(
-            child: CircularProgressIndicator(
-              color: _primary,
-            ),
-          );
-        }
-
-        final items = snapshot.data ?? [];
-
-        final completed = items
-            .where((item) => item.isDone)
-            .length;
-
-        final progress = items.isEmpty
-            ? 0.0
-            : completed / items.length;
-
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: _surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white10),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // HEADER
-              Row(
-                children: [
-                  const Icon(
-                    Icons.checklist_rounded,
-                    color: _primary,
-                    size: 21,
-                  ),
-                  const SizedBox(width: 9),
-                  const Expanded(
-                    child: Text(
-                      'Checklist Subtugas',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '$completed/${items.length}',
-                    style: const TextStyle(
-                      color: _muted,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
+            return const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text(
+                'Gagal memuat checklist. Periksa koneksi.',
+                style: TextStyle(color: Colors.white70),
               ),
+            );
+          }
 
-              const SizedBox(height: 14),
-
-              // PROGRESS
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 6,
-                  backgroundColor: Colors.white12,
-                  valueColor:
-                      const AlwaysStoppedAnimation(_primary),
+          if (snapshot.connectionState ==
+                  ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator(
+                  color: _primary,
                 ),
               ),
+            );
+          }
 
-              const SizedBox(height: 14),
+          final items = snapshot.data ?? [];
 
-              // LIST SUBTASK
-              if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: Text(
-                      'Belum ada subtugas.',
-                      style: TextStyle(
+          final completed = items
+              .where((item) => item.isDone)
+              .length;
+
+          final progress = items.isEmpty
+              ? 0.0
+              : completed / items.length;
+
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.checklist_rounded,
+                      color: _primary,
+                      size: 21,
+                    ),
+                    const SizedBox(width: 9),
+                    const Expanded(
+                      child: Text(
+                        'Checklist Subtugas',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '$completed/${items.length}',
+                      style: const TextStyle(
                         color: _muted,
                         fontSize: 12,
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                    backgroundColor: Colors.white12,
+                    valueColor:
+                        const AlwaysStoppedAnimation(_primary),
                   ),
-                )
-              else
-                ...items.map((item) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Row(
-                      children: [
-                        Checkbox(
-                          value: item.isDone,
-                          activeColor: _primary,
-                          side: const BorderSide(
-                            color: _muted,
-                          ),
-                          onChanged: (value) {
-                            _toggleSubtask(
-                              item.id,
-                              value ?? false,
-                            );
-                          },
-                        ),
-                        Expanded(
-                          child: Text(
-                            item.title,
-                            style: TextStyle(
-                              color: item.isDone
-                                  ? _muted
-                                  : Colors.white,
-                              decoration: item.isDone
-                                  ? TextDecoration.lineThrough
-                                  : TextDecoration.none,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          tooltip: 'Hapus subtugas',
-                          onPressed: () =>
-                              _deleteSubtask(item.id),
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: _muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
+                ),
 
-              const SizedBox(height: 10),
+                const SizedBox(height: 14),
 
-              // INPUT SUBTASK
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'Tambah subtugas...',
-                        hintStyle: const TextStyle(
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Center(
+                      child: Text(
+                        'Belum ada subtugas.',
+                        style: TextStyle(
                           color: _muted,
                           fontSize: 12,
                         ),
-                        filled: true,
-                        fillColor: Colors.black12,
-                        contentPadding:
-                            const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 12,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius:
-                              BorderRadius.circular(11),
-                          borderSide: BorderSide.none,
-                        ),
                       ),
-                      onSubmitted: (_) => _addSubtask(),
                     ),
-                  ),
-                  const SizedBox(width: 9),
-                  SizedBox(
-                    height: 44,
-                    width: 44,
-                    child: FilledButton(
-                      onPressed: _isAdding ? null : _addSubtask,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _primary,
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(11),
-                        ),
+                  )
+                else
+                  ...items.map((item) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            value: item.isDone,
+                            activeColor: _primary,
+                            side: const BorderSide(
+                              color: _muted,
+                            ),
+                            onChanged: (value) {
+                              _toggleSubtask(
+                                item.id,
+                                value ?? false,
+                              );
+                            },
+                          ),
+                          Expanded(
+                            child: Text(
+                              item.title,
+                              style: TextStyle(
+                                color: item.isDone
+                                    ? _muted
+                                    : Colors.white,
+                                decoration: item.isDone
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Hapus subtugas',
+                            onPressed: () =>
+                                _deleteSubtask(item.id),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: _muted,
+                            ),
+                          ),
+                        ],
                       ),
-                      child: _isAdding
-                          ? const SizedBox(
-                              width: 17,
-                              height: 17,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+                    );
+                  }),
+
+                const SizedBox(height: 10),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Tambah subtugas...',
+                          hintStyle: const TextStyle(
+                            color: _muted,
+                            fontSize: 12,
+                          ),
+                          filled: true,
+                          fillColor: Colors.black12,
+                          contentPadding:
+                              const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 12,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(11),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        onSubmitted: (_) => _addSubtask(),
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    SizedBox(
+                      height: 44,
+                      width: 44,
+                      child: FilledButton(
+                        onPressed:
+                            _isAdding ? null : _addSubtask,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _primary,
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        child: _isAdding
+                            ? const SizedBox(
+                                width: 17,
+                                height: 17,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.add_rounded,
                                 color: Colors.white,
                               ),
-                            )
-                          : const Icon(
-                              Icons.add_rounded,
-                              color: Colors.white,
-                            ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
