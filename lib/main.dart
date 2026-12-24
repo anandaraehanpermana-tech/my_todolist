@@ -1585,6 +1585,36 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  // ==========================================================
+  // DUPLIKAT TUGAS
+  // ==========================================================
+
+  Future<void> _duplikatTugas(Tugas tugas) async {
+    final salinan = Tugas(
+      judul: '${tugas.judul} (Salinan)',
+      waktu: tugas.waktu,
+      daftar: tugas.daftar,
+      selesai: false,
+      tanggal: tugas.tanggal,
+      subtugas: tugas.subtugas,
+      prioritas: tugas.prioritas,
+      catatan: tugas.catatan,
+    );
+
+    setState(() {
+      _tugas.insert(0, salinan);
+    });
+
+    await _simpanTugas();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Tugas "${tugas.judul}" berhasil diduplikat.'),
+      ),
+    );
+  }
+
   Future<void> _pulihkanTugas(Tugas tugas) async {
     setState(() {
       _sampah.remove(tugas);
@@ -2616,6 +2646,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   _bukaFormTugas(tugas: tugas);
                 }
 
+                if (value == 'duplikat') {
+                  _duplikatTugas(tugas);
+                }
+
                 if (value == 'hapus') {
                   _hapusTugas(tugas);
                 }
@@ -2631,6 +2665,19 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                       SizedBox(width: 10),
                       Text('Edit tugas'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'duplikat',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.copy_rounded,
+                        size: 18,
+                      ),
+                      SizedBox(width: 10),
+                      Text('Duplikat tugas'),
                     ],
                   ),
                 ),
