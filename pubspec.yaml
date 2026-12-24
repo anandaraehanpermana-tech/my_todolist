@@ -21,6 +21,7 @@ dependencies:
   flutter_local_notifications: ^23.2.0
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
+  provider: ^6.1.6
 
 dev_dependencies:
   flutter_test:
@@ -35,5 +36,5 @@ flutter:
     - assets/icon/todolist_icon.png
 flutter_launcher_icons:
   android: true
-  image_path: "assets/icons/todolist_icon.png"
+  image_path: "assets/icon/todolist_icon.png"
   min_sdk_android: 21

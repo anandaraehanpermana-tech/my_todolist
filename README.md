@@ -1,29 +1,40 @@
 # ToDoList
 
-Aplikasi manajemen tugas berbasis Flutter
-yang dirancang untuk membantu pengguna
+Aplikasi manajemen tugas berbasis Flutter yang dirancang untuk membantu pengguna
 mengelola aktivitas sehari-hari.
 
 ## Fitur
 - Login dan registrasi pengguna
+- Lupa password / reset password melalui email
 - Dashboard produktivitas
 - Tambah, edit, dan hapus tugas
 - Kategori tugas
 - Prioritas tugas
 - Kalender aktivitas
 - Papan catatan
-- Penyimpanan lokal menggunakan SharedPreferences
+- Subtask / checklist
+- Focus Mode (Pomodoro)
+- Notifikasi dan pengingat tugas
+- Statistik produktivitas dan gamifikasi
+- Tips produktivitas harian
+- Salin ringkasan tugas hari ini
+- Navigasi dan kartu dengan animasi interaktif
+- Tampilan responsif untuk Android dan web
+- Recycle Bin (Sampah)
 
 ## Teknologi
 - Flutter
 - Dart
-- SharedPreferences
+- Firebase Authentication
+- Cloud Firestore
+- SharedPreferences (penyimpanan lokal)
+- flutter_local_notifications
 
 ## Pengembang
 Ananda Raehan Permana
 701240116
-## Fitur Recycle Bin
 
+## Fitur Recycle Bin
 Aplikasi ToDoList menyediakan fitur Recycle Bin untuk mengelola tugas yang dihapus.
 
 Fitur yang tersedia:
@@ -31,10 +42,8 @@ Fitur yang tersedia:
 - Memulihkan tugas yang sudah dihapus.
 - Menghapus tugas secara permanen.
 - Mengosongkan seluruh isi Sampah.
-- Menyimpan data Sampah menggunakan SharedPreferences.
 
 ## Cara Menjalankan Aplikasi
-
 Pastikan Flutter SDK sudah terpasang di komputer.
 
 1. Clone repository:
@@ -50,22 +59,16 @@ Pastikan Flutter SDK sudah terpasang di komputer.
    flutter run
 
 Pastikan perangkat Android atau emulator sudah terhubung sebelum menjalankan aplikasi.
+
 ## Hasil Pengujian
+Fitur aplikasi telah diuji secara manual pada perangkat Android dan browser Chrome.
 
-Fitur Recycle Bin telah diuji secara manual pada perangkat Android dan browser Chrome.
+Pemeriksaan kode menggunakan `flutter analyze` menghasilkan `No issues found!`.
 
-Pengujian meliputi:
-- Memindahkan tugas ke Sampah.
-- Memulihkan tugas yang dihapus.
-- Menghapus tugas secara permanen.
-- Mengosongkan seluruh isi Sampah.
-
-Pemeriksaan kode menggunakan flutter analyze menghasilkan No issues found!
 ## Panduan Penggunaan
-
 Berikut langkah-langkah menggunakan aplikasi ToDoList:
 
-1. Registrasi akun menggunakan username dan password.
+1. Registrasi akun menggunakan email, username, dan password.
 2. Login menggunakan akun yang telah dibuat.
 3. Tambahkan tugas melalui tombol tambah tugas.
 4. Isi judul, kategori, prioritas, tanggal target, dan catatan.
@@ -75,7 +78,6 @@ Berikut langkah-langkah menggunakan aplikasi ToDoList:
 8. Pulihkan tugas atau hapus secara permanen melalui menu Sampah.
 
 ### Penyimpanan Data
-
-Aplikasi menggunakan SharedPreferences untuk menyimpan data secara lokal.
-Data akun dan tugas tersimpan pada perangkat atau lingkungan aplikasi yang digunakan.
-Data belum tersinkronisasi secara otomatis antarperangkat.
+Aplikasi menggunakan Firebase Authentication dan Cloud Firestore untuk data akun
+serta tugas. Data lokal seperti profil dan pengaturan aplikasi disimpan menggunakan
+SharedPreferences. Data akun dan tugas tersinkronisasi melalui Firebase.

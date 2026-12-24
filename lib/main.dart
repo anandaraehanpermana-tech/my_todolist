@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart' hide FirebaseService;
 import 'package:material_ui/material_ui.dart';
@@ -1114,6 +1115,79 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  Future<void> _lupaPassword() async {
+    final emailController = TextEditingController(text: _email.text.trim());
+
+    try {
+      final email = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Reset password'),
+          content: TextField(
+            controller: emailController,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            decoration: dekorInput('Email akun', Icons.email_outlined),
+            onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                emailController.text.trim(),
+              ),
+              icon: const Icon(Icons.send_rounded, size: 18),
+              label: const Text('Kirim link'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || email == null) return;
+
+      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Masukkan alamat email yang valid.')),
+        );
+        return;
+      }
+
+      await FirebaseService.sendPasswordResetEmail(email: email);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Jika email terdaftar, link reset telah dikirim ke $email.',
+          ),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(FirebaseService.resetPasswordErrorMessage(e))),
+      );
+    } catch (e) {
+      debugPrint('Gagal mengirim reset password: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal mengirim email reset password.')),
+      );
+    } finally {
+      emailController.dispose();
+    }
+  }
+
   Future<void> _masuk() async {
     if (_sedangMasuk) return;
 
@@ -1197,6 +1271,18 @@ class _LoginPageState extends State<LoginPage> {
                     : Icons.visibility,
                 color: kMuted,
               ),
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: _sedangMasuk ? null : _lupaPassword,
+            icon: const Icon(Icons.lock_reset_rounded, size: 16),
+            label: const Text('Lupa password?'),
+            style: TextButton.styleFrom(
+              foregroundColor: kPrimary,
+              visualDensity: VisualDensity.compact,
             ),
           ),
         ),
@@ -1537,6 +1623,37 @@ class _NamaPageState extends State<NamaPage> {
 }
 
 // ============================================================
+// EFEK HOVER PADA WEB
+// ============================================================
+
+class _HoverLift extends StatefulWidget {
+  const _HoverLift({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_HoverLift> createState() => _HoverLiftState();
+}
+
+class _HoverLiftState extends State<_HoverLift> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedScale(
+        scale: _hover ? 1.025 : 1,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+// ============================================================
 // DASHBOARD
 // ============================================================
 
@@ -1580,9 +1697,19 @@ class _DashboardPageState extends State<DashboardPage> {
     'Pekerjaan',
   ];
 
+  static const List<List<String>> _tipsProduktivitas = [
+    ['Aturan 2 menit', 'Jika tugas bisa selesai dalam 2 menit, kerjakan sekarang.'],
+    ['Satu tugas, satu fokus', 'Selesaikan satu hal sebelum berpindah ke tugas berikutnya.'],
+    ['Pecah pekerjaan besar', 'Ubah tugas berat menjadi langkah kecil yang mudah dimulai.'],
+    ['Mulai dari prioritas tinggi', 'Kerjakan hal terpenting saat fokusmu sedang penuh.'],
+    ['Rencanakan hari esok', 'Pilih tiga target utama agar besok lebih terarah.'],
+  ];
+
   bool _sedangMuat = true;
+  bool _navigasiMaju = true;
 
   int _halaman = 0;
+  int _indeksTip = 0;
 
   String? _kategoriAktif;
 
@@ -2056,7 +2183,10 @@ class _DashboardPageState extends State<DashboardPage> {
   // ==========================================================
 
   void _gantiHalaman(int halaman) {
+    if (_halaman == halaman && _kategoriAktif == null) return;
+
     setState(() {
+      _navigasiMaju = halaman >= _halaman;
       _halaman = halaman;
       _kategoriAktif = null;
       _filterStatus = 'Semua';
@@ -2066,25 +2196,60 @@ class _DashboardPageState extends State<DashboardPage> {
 
   void _pilihKategori(String kategori) {
     setState(() {
+      _navigasiMaju = true;
       _kategoriAktif = kategori;
       _halaman = 1;
     });
   }
 
   void _bukaFocusMode() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const FocusModePage(),
-      ),
-    );
+    Navigator.of(context).push(rutaGeser(const FocusModePage()));
   }
 
   void _bukaNotificationCenter() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const NotificationCenterPage(),
-      ),
-    );
+    Navigator.of(context).push(rutaGeser(const NotificationCenterPage()));
+  }
+
+  Future<void> _salinRingkasanHariIni() async {
+    final daftar = _tugasHariIni();
+    final belumSelesai = daftar.where((tugas) => !tugas.selesai);
+    final selesai = daftar.where((tugas) => tugas.selesai);
+    final isi = StringBuffer()
+      ..writeln('Ringkasan tugas ${formatTanggal(DateTime.now())}')
+      ..writeln('Selesai: ${selesai.length}/${daftar.length}');
+
+    if (belumSelesai.isNotEmpty) {
+      isi.writeln('Belum selesai:');
+      for (final tugas in belumSelesai) {
+        isi.writeln('- ${tugas.judul} (${tugas.prioritas})');
+      }
+    }
+
+    try {
+      await Clipboard.setData(ClipboardData(text: isi.toString().trim()));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ringkasan hari ini disalin.')),
+      );
+    } catch (e) {
+      debugPrint('Gagal menyalin ringkasan: $e');
+    }
+  }
+
+  String get _judulHalamanAktif {
+    if (_kategoriAktif != null) return _kategoriAktif!;
+    switch (_halaman) {
+      case 1:
+        return 'Semua tugas';
+      case 2:
+        return 'Kalender';
+      case 3:
+        return 'Catatan';
+      case 4:
+        return 'Sampah';
+      default:
+        return 'Ringkasan';
+    }
   }
 
   Future<void> _keluar() async {
@@ -3887,6 +4052,84 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   // ==========================================================
+  // TIPS PRODUKTIVITAS HARI INI
+  // ==========================================================
+
+  Widget _kartuTipProduktivitas() {
+    final hari = DateTime.now().difference(DateTime(2024, 1, 1)).inDays;
+    final index = (hari + _indeksTip) % _tipsProduktivitas.length;
+    final tip = _tipsProduktivitas[index];
+
+    return Container(
+      margin: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: kSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: kOrange.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(Icons.lightbulb_outline_rounded, color: kOrange),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0.04, 0),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: Column(
+                key: ValueKey('$index-$_indeksTip'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tip[0],
+                    style: const TextStyle(
+                      color: kText,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    tip[1],
+                    style: const TextStyle(
+                      color: kMuted,
+                      fontSize: 12,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Tips lain',
+            onPressed: () => setState(() => _indeksTip++),
+            icon: const Icon(Icons.refresh_rounded, color: kMuted, size: 19),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================
   // KARTU PROGRES
   // ==========================================================
 
@@ -4171,8 +4414,9 @@ class _DashboardPageState extends State<DashboardPage> {
     final date = _tanggalTugas(tugas);
     final priorityColor = warnaPrioritas(tugas.prioritas);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+    return _HoverLift(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: kSurface,
         borderRadius: BorderRadius.circular(18),
@@ -4332,6 +4576,7 @@ class _DashboardPageState extends State<DashboardPage> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -4406,6 +4651,11 @@ class _DashboardPageState extends State<DashboardPage> {
                 ],
               ),
             ),
+            IconButton(
+              tooltip: 'Salin ringkasan hari ini',
+              onPressed: _salinRingkasanHariIni,
+              icon: const Icon(Icons.copy_all_rounded, color: kMuted),
+            ),
             _tombolNotifikasi(warna: kText),
           ],
         ),
@@ -4438,6 +4688,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         _kartuGamifikasi(),
         _kartuStatistikProduktivitas(),
+        _kartuTipProduktivitas(),
         _sectionTitle(
           'Fokus hari ini',
           action: 'Semua tugas',
@@ -5137,31 +5388,53 @@ class _DashboardPageState extends State<DashboardPage> {
   // KONTEN HALAMAN
   // ==========================================================
 
-  Widget _kontenHalaman() {
+  Widget _halamanSaatIni() {
     if (_sedangMuat) {
       return const Center(
-        child: CircularProgressIndicator(
-          color: kPrimary,
-        ),
+        key: ValueKey('memuat'),
+        child: CircularProgressIndicator(color: kPrimary),
       );
     }
 
     switch (_halaman) {
       case 1:
         return _halamanSemuaTugas();
-
       case 2:
         return _halamanKalender();
-
       case 3:
         return _halamanCatatan();
-
       case 4:
         return _halamanSampah();
-
       default:
         return _halamanRingkasan();
     }
+  }
+
+  Widget _kontenHalaman() {
+    final slide = _navigasiMaju ? 0.18 : -0.18;
+
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('$_halaman-${_kategoriAktif ?? ''}-$_sedangMuat'),
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      builder: (context, progress, child) {
+        final sisaAnimasi = 1 - progress;
+
+        return Opacity(
+          opacity: progress,
+          child: FractionalTranslation(
+            translation: Offset(slide * sisaAnimasi, 0),
+            child: Transform.scale(
+              scale: 0.96 + (0.04 * progress),
+              alignment: Alignment.center,
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: _halamanSaatIni(),
+    );
   }
 
   // ==========================================================
@@ -5185,7 +5458,86 @@ class _DashboardPageState extends State<DashboardPage> {
                 Expanded(
                   child: Container(
                     color: kBackground,
-                    child: _kontenHalaman(),
+                    child: Column(
+                      children: [
+                        Container(
+                          height: 76,
+                          padding: const EdgeInsets.symmetric(horizontal: 28),
+                          decoration: const BoxDecoration(
+                            border: Border(bottom: BorderSide(color: kBorder)),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _judulHalamanAktif,
+                                      style: const TextStyle(
+                                        color: kText,
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${sapaanWaktu()}, $_nama',
+                                      style: const TextStyle(
+                                        color: kMuted,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Salin ringkasan hari ini',
+                                onPressed: _salinRingkasanHariIni,
+                                icon: const Icon(Icons.copy_all_rounded),
+                              ),
+                              IconButton(
+                                tooltip: 'Focus Mode',
+                                onPressed: _bukaFocusMode,
+                                icon: const Icon(Icons.timer_rounded, color: kPrimary),
+                              ),
+                              _tombolNotifikasi(),
+                              const SizedBox(width: 8),
+                              PopupMenuButton<String>(
+                                tooltip: 'Menu akun',
+                                onSelected: (value) {
+                                  if (value == 'profil') _ubahNama();
+                                  if (value == 'keluar') _keluar();
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(value: 'profil', child: Text('Ubah nama')),
+                                  PopupMenuItem(value: 'keluar', child: Text('Keluar')),
+                                ],
+                                child: CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: kPrimarySoft,
+                                  child: Text(
+                                    _nama.isEmpty ? 'U' : _nama[0].toUpperCase(),
+                                    style: const TextStyle(
+                                      color: kPrimary,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1220),
+                              child: _kontenHalaman(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -5205,17 +5557,38 @@ class _DashboardPageState extends State<DashboardPage> {
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 18,
+            toolbarHeight: 66,
+            scrolledUnderElevation: 0,
+            surfaceTintColor: Colors.transparent,
             title: Row(
               children: [
                 _brandMark(size: 36),
                 const SizedBox(width: 10),
-                const Text(
-                  'ToDoList',
-                  style: TextStyle(
-                    color: kText,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 19,
-                    letterSpacing: -0.4,
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.12),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                    child: Text(
+                      _judulHalamanAktif,
+                      key: ValueKey(_judulHalamanAktif),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: kText,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 18,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -5281,10 +5654,15 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
           body: _kontenHalaman(),
           bottomNavigationBar: NavigationBar(
-            height: 68,
+            height: 72,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             selectedIndex: _halaman,
             backgroundColor: kSurface,
             indicatorColor: kPrimarySoft,
+            indicatorShape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            animationDuration: const Duration(milliseconds: 320),
             onDestinationSelected: _gantiHalaman,
             destinations: const [
               NavigationDestination(

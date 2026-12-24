@@ -122,6 +122,46 @@ class FirebaseService {
   }
 
   // ==========================================================
+  // LUPA PASSWORD
+  // ==========================================================
+
+  static Future<void> sendPasswordResetEmail({
+    required String email,
+  }) async {
+    try {
+      await _auth.sendPasswordResetEmail(
+        email: email.trim().toLowerCase(),
+      );
+    } on FirebaseAuthException catch (e) {
+      // Jangan ungkap apakah email terdaftar atau tidak.
+      if (e.code == 'user-not-found') return;
+      rethrow;
+    }
+  }
+
+  static String resetPasswordErrorMessage(
+    FirebaseAuthException error,
+  ) {
+    switch (error.code) {
+      case 'invalid-email':
+        return 'Format email tidak valid.';
+
+      case 'too-many-requests':
+        return 'Terlalu banyak permintaan. Coba lagi nanti.';
+
+      case 'network-request-failed':
+        return 'Koneksi internet bermasalah.';
+
+      case 'operation-not-allowed':
+        return 'Fitur reset password belum diaktifkan.';
+
+      default:
+        return error.message ??
+            'Gagal mengirim email reset password.';
+    }
+  }
+
+  // ==========================================================
   // MEMUAT PROFIL
   // ==========================================================
 
