@@ -1,0 +1,11 @@
+﻿flutter_native_splash:
+  android: true
+  ios: false
+  web: false
+  color: "#0D0D12"
+  image: assets/icon/todolist_native_round.png
+  android_gravity: center
+
+  android_12:
+    color: "#0D0D12"
+    image: assets/icon/todolist_native_round.png

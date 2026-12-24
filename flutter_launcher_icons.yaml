@@ -1,0 +1,8 @@
+﻿flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/todolist_icon.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "#0D0D12"
+  adaptive_icon_foreground: "assets/icon/todolist_icon.png"
+  adaptive_icon_foreground_inset: 0
