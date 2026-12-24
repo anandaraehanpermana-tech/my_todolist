@@ -1171,6 +1171,26 @@ class _DashboardPageState extends State<DashboardPage> {
     return hasil;
   }
 
+  // Memeriksa apakah ada filter atau pengurutan non-default yang aktif.
+  bool get _adaFilterTugas =>
+      _cari.isNotEmpty ||
+      _filterStatus != 'Semua' ||
+      _filterPrioritas != 'Semua' ||
+      _urutanTugas != 'Tanggal terdekat' ||
+      _kategoriAktif != null;
+
+  // Mengembalikan pencarian, filter, kategori, dan urutan ke kondisi awal.
+  void _aturUlangFilterTugas() {
+    _pencarian.clear();
+    setState(() {
+      _cari = '';
+      _filterStatus = 'Semua';
+      _filterPrioritas = 'Semua';
+      _urutanTugas = 'Tanggal terdekat';
+      _kategoriAktif = null;
+    });
+  }
+
   List<Tugas> _tugasHariIni() {
     final today = tanggalSaja(DateTime.now());
 
@@ -3048,6 +3068,18 @@ class _DashboardPageState extends State<DashboardPage> {
             });
           },
         ),
+        if (_adaFilterTugas)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _aturUlangFilterTugas,
+              icon: const Icon(
+                Icons.filter_alt_off_rounded,
+                size: 18,
+              ),
+              label: const Text('Reset filter'),
+            ),
+          ),
         _sectionTitle(
           'Daftar tugas',
           action: '${daftar.length} item',
@@ -3186,16 +3218,7 @@ class _DashboardPageState extends State<DashboardPage> {
             title: 'Tugas tidak ditemukan',
             subtitle:
                 'Coba ubah pencarian atau filter yang kamu pilih.',
-            aksi: () {
-              _pencarian.clear();
-              setState(() {
-                _cari = '';
-                _filterStatus = 'Semua';
-                _filterPrioritas = 'Semua';
-                _urutanTugas = 'Tanggal terdekat';
-                _kategoriAktif = null;
-              });
-            },
+            aksi: _aturUlangFilterTugas,
             labelAksi: 'Atur ulang filter',
           )
         else
