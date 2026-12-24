@@ -1782,6 +1782,70 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   // ==========================================================
+  // SELESAIKAN SEMUA TUGAS AKTIF YANG SEDANG DITAMPILKAN
+  // ==========================================================
+
+  Future<void> _selesaikanSemuaAktif(List<Tugas> target) async {
+    final daftarAktif = target.where((tugas) => !tugas.selesai).toList();
+    final jumlah = daftarAktif.length;
+
+    if (jumlah == 0) return;
+
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(
+          Icons.task_alt_rounded,
+          color: kGreen,
+          size: 36,
+        ),
+        title: const Text(
+          'Selesaikan semua tugas aktif?',
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          'Sebanyak $jumlah tugas aktif yang sedang ditampilkan akan '
+          'ditandai selesai. Kamu masih bisa mengaktifkannya kembali satu per satu.',
+          textAlign: TextAlign.center,
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: kGreen,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.check_circle_outline_rounded),
+            label: const Text('Ya, selesaikan'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || yakin != true) return;
+
+    setState(() {
+      for (final tugas in daftarAktif) {
+        tugas.selesai = true;
+      }
+    });
+
+    await _simpanTugas();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$jumlah tugas berhasil ditandai selesai.'),
+      ),
+    );
+  }
+
+  // ==========================================================
   // UBAH STATUS TUGAS
   // ==========================================================
 
@@ -2854,6 +2918,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Widget _halamanSemuaTugas() {
     final daftar = _tugasTerfilter();
+    final tugasAktifTerlihat =
+        daftar.where((tugas) => !tugas.selesai).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
@@ -3035,6 +3101,70 @@ class _DashboardPageState extends State<DashboardPage> {
                     'Ke Sampah',
                     style: TextStyle(
                       color: kRed,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 8,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+        // ------------------------------------------------------
+        // TOMBOL SELESAIKAN SEMUA TUGAS AKTIF YANG TERLIHAT
+        // Hanya memengaruhi hasil pencarian dan filter saat ini.
+        // ------------------------------------------------------
+
+        if (tugasAktifTerlihat.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 13,
+              vertical: 10,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xFFECFDF5),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFBDE8D7),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.playlist_add_check_circle_rounded,
+                  color: kGreen,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '${tugasAktifTerlihat.length} tugas aktif',
+                    style: const TextStyle(
+                      color: kText,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () =>
+                      _selesaikanSemuaAktif(tugasAktifTerlihat),
+                  icon: const Icon(
+                    Icons.check_circle_outline_rounded,
+                    size: 17,
+                    color: kGreen,
+                  ),
+                  label: const Text(
+                    'Selesaikan',
+                    style: TextStyle(
+                      color: kGreen,
                       fontWeight: FontWeight.w800,
                       fontSize: 12,
                     ),
