@@ -2,7 +2,7 @@
 
 Nama:Ananda Raehan Permana
 NIM:701240116
-Kelas:5D Sistem Infprm
+Kelas:5D Sistem Informasi
 
 Aplikasi manajemen tugas berbasis Flutter yang dirancang untuk membantu pengguna
 mengelola aktivitas sehari-hari.
