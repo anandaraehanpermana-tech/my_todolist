@@ -59,7 +59,7 @@ Fitur yang tersedia:
 
 | Sampah | Splash Screen | Tambah Tugas |
 |---|---|---|
-| <img src="screenshots/sampah.jpeg" width="250"> | <img src="screenshots/spalshscreen.jpeg" width="250"> | <img src="screenshots/tambah_tugas.jpeg" width="250"> |
+| <img src="screenshots/sampah.jpeg" width="250"> | <img src="screenshots/splashscreen.jpeg" width="250"> | <img src="screenshots/tambah_tugas.jpeg" width="250"> |
 
 | Tugas | | |
 |---|---|---|
