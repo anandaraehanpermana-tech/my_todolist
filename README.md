@@ -47,8 +47,23 @@ Fitur yang tersedia:
 - Menghapus tugas secara permanen.
 - Mengosongkan seluruh isi Sampah.
 
-## Screenshots
-![Splashscreen](./screenshots/splashscreen.jpeg)
+## Screenshot Aplikasi
+
+| Beranda | Catatan | Focus Mode |
+|---|---|---|
+| <img src="screenshots/beranda.jpeg" width="250"> | <img src="screenshots/catatan.jpeg" width="250"> | <img src="screenshots/focus_mode.jpeg" width="250"> |
+
+| Kalender | Login | Register |
+|---|---|---|
+| <img src="screenshots/kalender.jpeg" width="250"> | <img src="screenshots/login.jpeg" width="250"> | <img src="screenshots/register.jpeg" width="250"> |
+
+| Sampah | Splash Screen | Tambah Tugas |
+|---|---|---|
+| <img src="screenshots/sampah.jpeg" width="250"> | <img src="screenshots/spalshscreen.jpeg" width="250"> | <img src="screenshots/tambah_tugas.jpeg" width="250"> |
+
+| Tugas | | |
+|---|---|---|
+| <img src="screenshots/tugas.jpeg" width="250"> | | |
 
 ## Cara Menjalankan Aplikasi
 Pastikan Flutter SDK sudah terpasang di komputer.
