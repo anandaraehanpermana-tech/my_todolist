@@ -99,6 +99,11 @@ Berikut langkah-langkah menggunakan aplikasi ToDoList:
 7. Hapus tugas untuk memindahkannya ke Recycle Bin.
 8. Pulihkan tugas atau hapus secara permanen melalui menu Sampah.
 
+git clone [link repository]
+cd [nama folder]
+flutter pub get
+flutter run
+
 ### Penyimpanan Data
 Aplikasi menggunakan Firebase Authentication dan Cloud Firestore untuk data akun
 serta tugas. Data lokal seperti profil dan pengaturan aplikasi disimpan menggunakan
