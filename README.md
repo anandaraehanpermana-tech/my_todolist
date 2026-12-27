@@ -47,6 +47,9 @@ Fitur yang tersedia:
 - Menghapus tugas secara permanen.
 - Mengosongkan seluruh isi Sampah.
 
+## Screenshots
+![Splashscreen](./screenshots/splashscreen.jpeg)
+
 ## Cara Menjalankan Aplikasi
 Pastikan Flutter SDK sudah terpasang di komputer.
 
